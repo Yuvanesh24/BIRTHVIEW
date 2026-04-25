@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Earth On Your Birthday</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --ink: #0d0d0d;
+    --paper: #f5f0e8;
+    --paper-dark: #ede8df;
+    --dust: #c8bfb0;
+    --ash: #8a8278;
+    --accent: #2c4a3e;
+    --accent-light: #3d6b5c;
+    --warn: #8b3a2a;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    background: var(--paper);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  /* ── GRAIN OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.035;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 200px 200px;
+  }
+
+  /* ── HERO / INTRO SCREEN ── */
+  #intro {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    position: relative;
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+
+  #intro.hide {
+    opacity: 0;
+    transform: translateY(-30px);
+    pointer-events: none;
+  }
+
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--ash);
+    margin-bottom: 2.5rem;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .eyebrow::before, .eyebrow::after {
+    content: '';
+    display: block;
+    width: 40px;
+    height: 1px;
+    background: var(--dust);
+  }
+
+  h1 {
+    font-size: clamp(3rem, 8vw, 6.5rem);
+    font-weight: 300;
+    line-height: 1.0;
+    text-align: center;
+    letter-spacing: -0.02em;
+    max-width: 700px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 em {
+    font-style: italic;
+    font-weight: 300;
+    color: var(--accent);
+  }
+
+  .subtitle {
+    font-size: 1.1rem;
+    font-weight: 300;
+    color: var(--ash);
+    text-align: center;
+    max-width: 380px;
+    line-height: 1.7;
+    margin-bottom: 4rem;
+    font-style: italic;
+  }
+
+  /* ── FORM ── */
+  .form-card {
+    background: white;
+    border: 1px solid var(--dust);
+    padding: 2.5rem 2.8rem;
+    max-width: 480px;
+    width: 100%;
+    position: relative;
+  }
+
+  .form-card::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    right: -6px;
+    bottom: -6px;
+    border: 1px solid var(--dust);
+    z-index: -1;
+  }
+
+  .field {
+    margin-bottom: 1.8rem;
+  }
+
+  label {
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ash);
+    margin-bottom: 0.6rem;
+  }
+
+  input[type="text"],
+  input[type="date"] {
+    width: 100%;
+    border: none;
+    border-bottom: 1.5px solid var(--dust);
+    background: transparent;
+    padding: 0.5rem 0;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 1.25rem;
+    font-weight: 300;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.25s ease;
+    -webkit-appearance: none;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.3;
+    cursor: pointer;
+  }
+
+  input:focus {
+    border-bottom-color: var(--accent);
+  }
+
+  input::placeholder {
+    color: var(--dust);
+    font-style: italic;
+  }
+
+  .btn-main {
+    width: 100%;
+    padding: 1rem 2rem;
+    background: var(--accent);
+    color: var(--paper);
+    border: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.25s ease, transform 0.15s ease;
+    margin-top: 0.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-main:hover {
+    background: var(--accent-light);
+  }
+
+  .btn-main:active {
+    transform: scale(0.98);
+  }
+
+  .btn-main:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+
+  .btn-main .btn-text { transition: opacity 0.2s; }
+  .btn-main.loading .btn-text { opacity: 0; }
+
+  .spinner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .btn-main.loading .spinner { opacity: 1; }
+
+  .spinner span {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--paper);
+    animation: pulse-dots 1.2s infinite ease-in-out;
+  }
+  .spinner span:nth-child(2) { animation-delay: 0.2s; margin: 0 4px; }
+  .spinner span:nth-child(3) { animation-delay: 0.4s; }
+
+  @keyframes pulse-dots {
+    0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
+    40% { opacity: 1; transform: scale(1); }
+  }
+
+  /* error */
+  .error-msg {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--warn);
+    letter-spacing: 0.05em;
+    margin-top: 1rem;
+    min-height: 1rem;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .error-msg.show { opacity: 1; }
+
+  /* ── RESULT SCREEN ── */
+  #result {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.9s ease;
+    z-index: 10;
+  }
+
+  #result.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* map fills screen */
+  #map {
+    flex: 1;
+    width: 100%;
+    background: #0d1117;
+  }
+
+  /* Leaflet overrides */
+  .leaflet-container { background: #0d1117; }
+  .leaflet-tile-pane { filter: saturate(1.05) contrast(1.02); }
+
+  /* ── OVERLAY CARD ── */
+  #overlay-card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.92);
+    z-index: 500;
+    background: rgba(13, 13, 13, 0.88);
+    backdrop-filter: blur(18px) saturate(0.8);
+    -webkit-backdrop-filter: blur(18px) saturate(0.8);
+    color: var(--paper);
+    padding: 2.5rem 3rem;
+    max-width: 480px;
+    width: calc(100% - 2rem);
+    border: 1px solid rgba(255,255,255,0.08);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.7s ease 0.5s, transform 0.7s ease 0.5s;
+    text-align: center;
+  }
+
+  #result.show #overlay-card {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    pointer-events: all;
+  }
+
+  .card-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: rgba(245,240,232,0.4);
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.8rem;
+  }
+  .card-eyebrow::before, .card-eyebrow::after {
+    content: '';
+    display: block;
+    width: 28px;
+    height: 1px;
+    background: rgba(255,255,255,0.15);
+  }
+
+  .card-date {
+    font-size: clamp(1.8rem, 5vw, 3rem);
+    font-weight: 300;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 0.4rem;
+  }
+
+  .card-place {
+    font-size: 1rem;
+    font-weight: 300;
+    font-style: italic;
+    color: rgba(245,240,232,0.55);
+    margin-bottom: 2rem;
+    letter-spacing: 0.02em;
+  }
+
+  .card-body {
+    font-size: 0.82rem;
+    font-weight: 300;
+    line-height: 1.8;
+    color: rgba(245,240,232,0.7);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.02em;
+    margin-bottom: 2rem;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    padding: 1.5rem 0;
+  }
+
+  .card-coords {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    color: rgba(245,240,232,0.3);
+    letter-spacing: 0.12em;
+    margin-bottom: 1.8rem;
+  }
+
+  .card-actions {
+    display: flex;
+    gap: 0.8rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-card {
+    padding: 0.7rem 1.6rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: transparent;
+    color: var(--paper);
+    transition: background 0.2s, border-color 0.2s;
+  }
+
+  .btn-card:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.4);
+  }
+
+  .btn-card.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .btn-card.primary:hover {
+    background: var(--accent-light);
+    border-color: var(--accent-light);
+  }
+
+  /* ── DISMISS overlay card → explore map ── */
+  #explore-hint {
+    position: absolute;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 400;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.55rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(245,240,232,0.35);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s ease 1.5s;
+    white-space: nowrap;
+  }
+
+  #result.show #explore-hint { opacity: 1; }
+
+  /* ── BACK BUTTON ── */
+  #btn-back {
+    position: absolute;
+    top: 1.2rem;
+    left: 1.2rem;
+    z-index: 600;
+    padding: 0.5rem 1rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.58rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(13,13,13,0.7);
+    backdrop-filter: blur(8px);
+    color: rgba(245,240,232,0.6);
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+    opacity: 0;
+    transition: opacity 0.5s ease 1.5s, color 0.2s, border-color 0.2s;
+  }
+
+  #result.show #btn-back { opacity: 1; }
+  #btn-back:hover { color: var(--paper); border-color: rgba(255,255,255,0.4); }
+
+  /* ── SATELLITE BADGE ── */
+  #sat-badge {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.2rem;
+    z-index: 600;
+    padding: 0.4rem 0.9rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.52rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    background: rgba(13,13,13,0.7);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: rgba(245,240,232,0.45);
+    opacity: 0;
+    transition: opacity 0.5s ease 1.5s;
+    pointer-events: none;
+  }
+
+  #result.show #sat-badge { opacity: 1; }
+
+  /* ── SCREENSHOT CANVAS ── */
+  #screenshot-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0,0,0,0.85);
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  #screenshot-overlay.show { display: flex; }
+
+  #screenshot-canvas {
+    max-width: min(600px, 90vw);
+    max-height: 80vh;
+    border: 1px solid rgba(255,255,255,0.1);
+    display: block;
+  }
+
+  .screenshot-actions {
+    display: flex;
+    gap: 0.8rem;
+  }
+
+  /* ── DECORATIVE LINES ── */
+  .deco-grid {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    opacity: 0.4;
+  }
+
+  .deco-grid::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%;
+    width: 1px; height: 100%;
+    background: linear-gradient(to bottom, transparent, var(--dust) 30%, var(--dust) 70%, transparent);
+    transform: translateX(-50%);
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .eyebrow { animation: fade-up 0.8s ease both; }
+  h1 { animation: fade-up 0.8s ease 0.1s both; }
+  .subtitle { animation: fade-up 0.8s ease 0.2s both; }
+  .form-card { animation: fade-up 0.8s ease 0.3s both; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 520px) {
+    .form-card { padding: 2rem 1.8rem; }
+    #overlay-card { padding: 2rem 1.8rem; }
+    h1 { font-size: 2.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="deco-grid"></div>
+
+<!-- ── INTRO SCREEN ── -->
+<section id="intro">
+  <div class="eyebrow">NASA · MODIS Terra · Satellite Imagery</div>
+  <h1>Earth on your<br><em>birthday</em></h1>
+  <p class="subtitle">The exact view from space on the day you were born — real satellite imagery, your city, your date.</p>
+
+  <div class="form-card">
+    <div class="field">
+      <label>Your birthdate</label>
+      <input type="date" id="input-date" min="2000-02-24" max="2025-12-31" />
+    </div>
+    <div class="field">
+      <label>Your birthplace</label>
+      <input type="text" id="input-place" placeholder="e.g. Udupi, Karnataka" autocomplete="off" />
+    </div>
+    <button class="btn-main" id="btn-go" onclick="handleSubmit()">
+      <span class="btn-text">Show me Earth</span>
+      <div class="spinner"><span></span><span></span><span></span></div>
+    </button>
+    <p class="error-msg" id="error-msg"></p>
+  </div>
+</section>
+
+<!-- ── RESULT SCREEN ── -->
+<section id="result">
+  <div id="map"></div>
+  <div id="overlay-card">
+    <div class="card-eyebrow">Earth · Space · Memory</div>
+    <div class="card-date" id="card-date"></div>
+    <div class="card-place" id="card-place"></div>
+    <div class="card-body" id="card-body"></div>
+    <div class="card-coords" id="card-coords"></div>
+    <div class="card-actions">
+      <button class="btn-card" onclick="dismissCard()">Explore the map</button>
+      <button class="btn-card primary" onclick="captureCard()">Save as image</button>
+    </div>
+  </div>
+  <div id="explore-hint">↓ drag &amp; zoom to explore · scroll to navigate</div>
+  <button id="btn-back" onclick="goBack()">← New date</button>
+  <div id="sat-badge">NASA MODIS Terra · True Color</div>
+</section>
+
+<!-- ── SCREENSHOT OVERLAY ── -->
+<div id="screenshot-overlay">
+  <canvas id="screenshot-canvas"></canvas>
+  <div class="screenshot-actions">
+    <button class="btn-card" onclick="downloadCard()">Download image</button>
+    <button class="btn-card" onclick="closeScreenshot()">Close</button>
+  </div>
+</div>
+
+<script>
+let map = null;
+let currentLat = 0, currentLng = 0;
+let currentDate = '';
+let currentPlace = '';
+
+// ── MODIS Terra GIBS tile URL for a given date (YYYY-MM-DD)
+function gibsTileUrl(date) {
+  return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${date}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
+}
+
+// ── Clamp date to MODIS availability (Feb 24, 2000 – today)
+function clampDate(dateStr) {
+  const EARLIEST = new Date('2000-02-24');
+  const TODAY = new Date();
+  TODAY.setHours(0,0,0,0);
+  const d = new Date(dateStr);
+  if (d < EARLIEST) return { date: '2000-02-24', clamped: true };
+  if (d > TODAY) return { date: formatDate(TODAY), clamped: true };
+  return { date: dateStr, clamped: false };
+}
+
+function formatDate(d) {
+  return d.toISOString().split('T')[0];
+}
+
+function formatDisplayDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function formatCoords(lat, lng) {
+  const ns = lat >= 0 ? 'N' : 'S';
+  const ew = lng >= 0 ? 'E' : 'W';
+  return `${Math.abs(lat).toFixed(4)}° ${ns}  ·  ${Math.abs(lng).toFixed(4)}° ${ew}`;
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+function clearError() {
+  const el = document.getElementById('error-msg');
+  el.classList.remove('show');
+}
+
+async function geocode(place) {
+  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(place)}&format=json&limit=1`;
+  const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+  if (!res.ok) throw new Error('Geocoding service unreachable');
+  const data = await res.json();
+  if (!data.length) throw new Error('Place not found. Try a more specific city name.');
+  return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), name: data[0].display_name };
+}
+
+async function handleSubmit() {
+  clearError();
+  const dateVal = document.getElementById('input-date').value;
+  const placeVal = document.getElementById('input-place').value.trim();
+
+  if (!dateVal) { showError('Please enter your birthdate.'); return; }
+  if (!placeVal) { showError('Please enter your birthplace.'); return; }
+
+  const btn = document.getElementById('btn-go');
+  btn.disabled = true;
+  btn.classList.add('loading');
+
+  try {
+    const geo = await geocode(placeVal);
+    currentLat = geo.lat;
+    currentLng = geo.lng;
+    currentPlace = placeVal;
+
+    const { date, clamped } = clampDate(dateVal);
+    currentDate = date;
+
+    showResult(date, placeVal, geo.lat, geo.lng, clamped, dateVal);
+  } catch (err) {
+    showError(err.message);
+    btn.disabled = false;
+    btn.classList.remove('loading');
+  }
+}
+
+function showResult(date, place, lat, lng, clamped, originalDate) {
+  const intro = document.getElementById('intro');
+  const result = document.getElementById('result');
+
+  // Populate card
+  document.getElementById('card-date').textContent = formatDisplayDate(date);
+
+  // Short place name (first two parts)
+  const shortPlace = place.split(',').slice(0,2).join(',').trim();
+  document.getElementById('card-place').textContent = shortPlace;
+
+  const altNote = clamped
+    ? `The earliest available satellite record (${formatDisplayDate(date)}) is shown — imagery begins from February 2000.`
+    : 'Real MODIS Terra satellite imagery captured on this exact date.';
+
+  document.getElementById('card-body').textContent =
+    `This is what Earth looked like from space on your birthday. ${altNote}`;
+
+  document.getElementById('card-coords').textContent = formatCoords(lat, lng);
+
+  // Init or update map
+  if (!map) {
+    map = L.map('map', {
+      zoomControl: false,
+      attributionControl: false,
+      preferCanvas: true
+    });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    L.control.attribution({
+      prefix: '<span style="font-family:monospace;font-size:0.55rem;opacity:0.4">NASA · GIBS · MODIS Terra · OSM</span>',
+      position: 'bottomleft'
+    }).addTo(map);
+  }
+
+  // Clear old layers
+  map.eachLayer(l => map.removeLayer(l));
+
+  // Add NASA GIBS tile layer
+  L.tileLayer(gibsTileUrl(date), {
+    maxZoom: 9,
+    minZoom: 2,
+    attribution: 'NASA GIBS',
+    tileSize: 256,
+    crossOrigin: true,
+    errorTileUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+  }).addTo(map);
+
+  // Custom crosshair marker
+  const markerIcon = L.divIcon({
+    className: '',
+    html: `<div style="
+      width:32px;height:32px;
+      position:relative;
+      transform:translate(-50%,-50%);
+    ">
+      <div style="
+        position:absolute;inset:0;
+        border:1.5px solid rgba(245,240,232,0.9);
+        border-radius:50%;
+        animation:ring-pulse 2.5s ease-in-out infinite;
+      "></div>
+      <div style="
+        position:absolute;top:50%;left:50%;
+        transform:translate(-50%,-50%);
+        width:4px;height:4px;
+        background:white;
+        border-radius:50%;
+      "></div>
+    </div>
+    <style>
+      @keyframes ring-pulse {
+        0%,100%{transform:scale(1);opacity:0.8}
+        50%{transform:scale(1.35);opacity:0.3}
+      }
+    </style>`,
+    iconSize: [0, 0]
+  });
+
+  L.marker([lat, lng], { icon: markerIcon }).addTo(map);
+
+  // Fade in
+  intro.classList.add('hide');
+  setTimeout(() => {
+    result.classList.add('show');
+    intro.style.display = 'none';
+    map.setView([lat, lng], 7, { animate: false });
+    // Subtle fly-in after a beat
+    setTimeout(() => {
+      map.flyTo([lat, lng], 8, { duration: 3.5, easeLinearity: 0.1 });
+    }, 600);
+  }, 400);
+
+  // Re-enable button
+  const btn = document.getElementById('btn-go');
+  btn.disabled = false;
+  btn.classList.remove('loading');
+}
+
+function dismissCard() {
+  document.getElementById('overlay-card').style.opacity = '0';
+  document.getElementById('overlay-card').style.pointerEvents = 'none';
+}
+
+function goBack() {
+  const intro = document.getElementById('intro');
+  const result = document.getElementById('result');
+  result.classList.remove('show');
+  intro.style.display = 'flex';
+  requestAnimationFrame(() => {
+    intro.classList.remove('hide');
+    document.getElementById('overlay-card').style.opacity = '';
+    document.getElementById('overlay-card').style.pointerEvents = '';
+  });
+}
+
+// ── SAVE AS IMAGE using Canvas
+function captureCard() {
+  const canvas = document.getElementById('screenshot-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = 600, H = 340;
+  canvas.width = W;
+  canvas.height = H;
+
+  // Background
+  ctx.fillStyle = '#0d0d0d';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle top/bottom lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, 1); ctx.lineTo(W, 1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, H-1); ctx.lineTo(W, H-1); ctx.stroke();
+
+  // Eyebrow
+  ctx.fillStyle = 'rgba(245,240,232,0.35)';
+  ctx.font = '500 10px "DM Mono", monospace';
+  ctx.letterSpacing = '0.25em';
+  ctx.textAlign = 'center';
+  ctx.fillText('EARTH · SPACE · MEMORY', W/2, 54);
+
+  // Date
+  ctx.fillStyle = '#f5f0e8';
+  ctx.font = '300 42px "Cormorant Garamond", Georgia, serif';
+  ctx.letterSpacing = '-0.02em';
+  ctx.fillText(formatDisplayDate(currentDate), W/2, 115);
+
+  // Place
+  ctx.fillStyle = 'rgba(245,240,232,0.5)';
+  ctx.font = 'italic 300 18px "Cormorant Garamond", Georgia, serif';
+  ctx.letterSpacing = '0.02em';
+  ctx.fillText(currentPlace.split(',').slice(0,2).join(',').trim(), W/2, 148);
+
+  // Divider
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(60, 170); ctx.lineTo(W-60, 170); ctx.stroke();
+
+  // Body text
+  ctx.fillStyle = 'rgba(245,240,232,0.55)';
+  ctx.font = '300 11px "DM Mono", monospace';
+  ctx.letterSpacing = '0.02em';
+  const bodyLine1 = 'Real satellite imagery from NASA MODIS Terra';
+  const bodyLine2 = 'as captured from space on this exact day.';
+  ctx.fillText(bodyLine1, W/2, 204);
+  ctx.fillText(bodyLine2, W/2, 222);
+
+  // Divider
+  ctx.beginPath(); ctx.moveTo(60, 244); ctx.lineTo(W-60, 244); ctx.stroke();
+
+  // Coords
+  ctx.fillStyle = 'rgba(245,240,232,0.25)';
+  ctx.font = '300 10px "DM Mono", monospace';
+  ctx.letterSpacing = '0.12em';
+  ctx.fillText(formatCoords(currentLat, currentLng), W/2, 276);
+
+  // Attribution
+  ctx.fillStyle = 'rgba(245,240,232,0.2)';
+  ctx.font = '300 9px "DM Mono", monospace';
+  ctx.letterSpacing = '0.08em';
+  ctx.fillText('earthonyourbirthday.com · NASA · GIBS', W/2, H - 22);
+
+  document.getElementById('screenshot-overlay').classList.add('show');
+}
+
+function downloadCard() {
+  const canvas = document.getElementById('screenshot-canvas');
+  const link = document.createElement('a');
+  link.download = `earth-${currentDate}-${currentPlace.replace(/[^a-z0-9]/gi,'_').toLowerCase()}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+function closeScreenshot() {
+  document.getElementById('screenshot-overlay').classList.remove('show');
+}
+
+// Allow Enter key to submit
+document.getElementById('input-place').addEventListener('keydown', e => {
+  if (e.key === 'Enter') handleSubmit();
+});
+document.getElementById('input-date').addEventListener('keydown', e => {
+  if (e.key === 'Enter') handleSubmit();
+});
+</script>
+</body>
+</html>
